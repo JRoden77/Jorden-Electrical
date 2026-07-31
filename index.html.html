@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live–Dead–Live Trainer</title>
+<style>
+:root{
+  --steel:#1C1F1A;
+  --steel-dk:#101210;
+  --steel-lt:#2A2E26;
+  --edge:#3A3F34;
+  --tag:#E4B325;
+  --hot:#C7502A;
+  --safe:#7FA96B;
+  --lcd:#A9B79B;
+  --lcd-ink:#131A12;
+  --paper:#D8D6CC;
+  --mute:#8B9083;
+  --disp: "Arial Narrow", "Helvetica Neue", Helvetica, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--steel-dk);color:var(--paper);font-family:var(--mono);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 64px}
+
+header{
+  border-bottom:3px solid var(--tag);
+  background:repeating-linear-gradient(135deg,#E4B32522 0 12px,transparent 12px 24px),var(--steel);
+  padding:22px 16px 18px;margin-bottom:24px;
+}
+header .hwrap{max-width:1080px;margin:0 auto}
+h1{font-family:var(--disp);font-weight:700;font-size:clamp(28px,6vw,44px);letter-spacing:.18em;text-transform:uppercase;margin:0}
+.sub{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--tag);margin-top:6px}
+.sessionbar{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.sessionbar b{color:var(--paper);font-weight:600}
+
+.panel{background:var(--steel);border:1px solid var(--edge);border-radius:2px;padding:20px;margin-bottom:18px}
+.panel h2{font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:.16em;text-transform:uppercase;margin:0 0 12px}
+.eyebrow{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--tag);margin-bottom:8px}
+.nameplate{border:1px solid var(--edge);background:var(--steel-lt);padding:14px 16px;border-radius:2px}
+.nameplate dl{margin:0;display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:13px}
+.nameplate dt{color:var(--mute);text-transform:uppercase;font-size:10px;letter-spacing:.16em;padding-top:3px}
+.nameplate dd{margin:0}
+@media(max-width:520px){.nameplate dl{grid-template-columns:1fr;gap:2px 0}.nameplate dd{margin-bottom:8px}}
+
+.rail{display:flex;gap:2px;margin-bottom:18px;flex-wrap:wrap}
+.rail div{flex:1 1 90px;padding:8px 6px;text-align:center;background:var(--steel);border:1px solid var(--edge);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.rail div .n{display:block;font-family:var(--disp);font-size:18px;letter-spacing:.1em;color:var(--edge)}
+.rail div.on{background:var(--tag);color:#141410;border-color:var(--tag)}
+.rail div.on .n{color:#141410}
+.rail div.done{color:var(--safe);border-color:#3d4a37}
+.rail div.done .n{color:var(--safe)}
+
+.bench{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+@media(max-width:820px){
+  .bench{grid-template-columns:1fr;gap:14px}
+  .meter{order:-1;position:sticky;top:0;z-index:20;margin:0 -16px;padding:10px 14px 12px;border-radius:0 0 12px 12px;border-left:0;border-right:0}
+  .meter .brand{margin-bottom:7px}
+  .lcd{min-height:74px;padding:8px 12px}
+  .lcd .val{font-size:36px}
+  .lcd .unit{margin-top:3px;font-size:12px}
+  .knob{margin-top:9px;gap:5px}
+  .knob button{padding:11px 2px}
+  .meternote{display:none}
+  .log{max-height:150px}
+  .panel{padding:16px 14px}
+  .terminals{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+  .term{padding:14px 12px}
+}
+.meter{background:linear-gradient(#33372D,#22261F);border:1px solid #4A5041;border-radius:14px;padding:16px;box-shadow:inset 0 1px 0 #5a604f;position:sticky;top:12px}
+.meter .brand{font-family:var(--disp);letter-spacing:.24em;font-size:11px;text-transform:uppercase;color:var(--tag);margin-bottom:10px}
+.lcd{background:var(--lcd);color:var(--lcd-ink);border-radius:4px;padding:12px 14px;border:2px solid #6d7a62;min-height:104px;display:flex;flex-direction:column;justify-content:center}
+.lcd .val{font-size:clamp(34px,9vw,46px);font-weight:700;letter-spacing:.02em;line-height:1;text-align:right}
+.lcd .unit{font-size:13px;letter-spacing:.1em;text-align:right;margin-top:6px;text-transform:uppercase}
+.lcd .where{font-size:11px;letter-spacing:.06em;opacity:.72;text-transform:uppercase}
+.lcd.blink .val{animation:bl .55s steps(2,end) infinite}
+@keyframes bl{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.lcd.blink .val{animation:none}}
+.knob{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+.knob button{font-family:var(--mono);font-size:12px;padding:9px 4px;cursor:pointer;background:var(--steel-lt);color:var(--paper);border:1px solid var(--edge);border-radius:3px}
+.knob button.sel{background:var(--tag);color:#141410;border-color:var(--tag);font-weight:700}
+button:focus-visible{outline:2px solid var(--tag);outline-offset:2px}
+.meternote{font-size:11px;color:var(--mute);margin-top:10px;line-height:1.45}
+
+.terminals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.term{background:var(--steel-lt);border:1px solid var(--edge);border-left:3px solid var(--edge);color:var(--paper);font-family:var(--mono);font-size:14px;padding:12px;text-align:left;cursor:pointer;border-radius:2px}
+.term:hover{border-left-color:var(--tag)}
+.term .tag{display:block;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin-top:3px}
+.term.tested{border-left-color:var(--safe)}
+.term.tested .tag{color:var(--safe)}
+.term.hotread{border-left-color:var(--hot)}
+.term.hotread .tag{color:var(--hot)}
+
+.act{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button.b{font-family:var(--disp);letter-spacing:.14em;text-transform:uppercase;font-size:14px;font-weight:700;padding:12px 20px;border-radius:2px;cursor:pointer;border:1px solid var(--edge);background:var(--steel-lt);color:var(--paper)}
+button.b.primary{background:var(--tag);color:#141410;border-color:var(--tag)}
+button.b:hover{filter:brightness(1.12)}
+
+.calls{display:grid;gap:10px;margin-top:6px}
+.call{text-align:left;padding:15px 16px;cursor:pointer;font-family:var(--mono);font-size:14px;background:var(--steel-lt);border:1px solid var(--edge);border-left:4px solid var(--edge);color:var(--paper);border-radius:2px;line-height:1.45}
+.call:hover{border-left-color:var(--tag)}
+.call b{display:block;font-family:var(--disp);letter-spacing:.12em;text-transform:uppercase;font-size:15px;margin-bottom:4px}
+
+.log{background:var(--steel-dk);border:1px solid var(--edge);border-radius:2px;padding:12px 14px;max-height:210px;overflow-y:auto;font-size:12.5px;line-height:1.65}
+.log div{border-bottom:1px dotted #2c3128;padding:3px 0}
+.log div:last-child{border-bottom:0}
+.log .t{color:var(--mute)}
+.log .hot{color:var(--hot)}
+.log .ok{color:var(--safe)}
+.log .warn{color:var(--tag)}
+
+.banner{padding:16px 18px;border-radius:2px;margin-bottom:18px;font-size:14px;line-height:1.55;border-left:4px solid}
+.banner.hot{background:#2a1712;border-left-color:var(--hot);color:#f6c9ba}
+.banner.ok{background:#18220f;border-left-color:var(--safe);color:#cfe0c0}
+.banner.warn{background:#231d0c;border-left-color:var(--tag);color:#f0dfae}
+.banner b{font-family:var(--disp);letter-spacing:.14em;text-transform:uppercase;display:block;font-size:16px;margin-bottom:5px}
+
+.scoreline{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.scoreline .big{font-family:var(--disp);font-size:56px;letter-spacing:.04em;line-height:1}
+.rank{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--tag)}
+ul.fb{list-style:none;padding:0;margin:0}
+ul.fb li{padding:8px 0 8px 26px;border-bottom:1px dotted #2c3128;position:relative;font-size:13.5px;line-height:1.5}
+ul.fb li:before{position:absolute;left:0;top:8px;font-weight:700}
+ul.fb li.y:before{content:"✓";color:var(--safe)}
+ul.fb li.n:before{content:"✕";color:var(--hot)}
+ul.fb li.i:before{content:"›";color:var(--tag)}
+.qs{border-left:3px solid var(--tag);padding-left:14px;margin-top:6px}
+.qs p{margin:0 0 9px;font-size:13.5px}
+.hide{display:none}
+footer{color:var(--mute);font-size:11px;letter-spacing:.1em;text-transform:uppercase;text-align:center;padding-top:10px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hwrap">
+    <h1>Live &middot; Dead &middot; Live</h1>
+    <div class="sub">Absence-of-voltage verification trainer</div>
+    <div class="sessionbar">
+      <span>Runs <b id="s-runs">0</b></span>
+      <span>Safe calls <b id="s-pass">0</b></span>
+      <span>Best score <b id="s-best">—</b></span>
+      <span>Streak <b id="s-streak">0</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<section id="screen-start">
+  <div class="panel">
+    <div class="eyebrow">Work order</div>
+    <h2 id="sc-title">—</h2>
+    <div class="nameplate">
+      <dl>
+        <dt>System</dt><dd id="sc-system">—</dd>
+        <dt>Task</dt><dd id="sc-task">—</dd>
+        <dt>Known live source</dt><dd id="sc-known">—</dd>
+        <dt>Lockout status</dt><dd id="sc-loto">—</dd>
+      </dl>
+    </div>
+    <div class="banner warn" style="margin-top:16px">
+      <b>Before you touch anything</b>
+      The disconnect is open and locked. That is not proof of anything. Prove the meter on a known live source, prove every conductor is dead, then prove the meter still works. Something goes wrong in most of these runs — your job is to catch it.
+    </div>
+    <div class="act">
+      <button class="b primary" id="btn-begin">Start this job</button>
+      <button class="b" id="btn-reroll">Different job</button>
+    </div>
+  </div>
+</section>
+
+<section id="screen-game" class="hide">
+  <div class="rail" id="rail"></div>
+  <div class="bench">
+    <div>
+      <div class="panel" id="stage">
+        <div class="eyebrow" id="stage-eyebrow">Step</div>
+        <h2 id="stage-title">—</h2>
+        <div id="stage-body"></div>
+        <div class="act" id="stage-actions"></div>
+      </div>
+      <div class="panel">
+        <div class="eyebrow">Test record</div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+    <div class="meter">
+      <div class="brand">Digital multimeter &mdash; <span id="m-model">—</span></div>
+      <div class="lcd" id="lcd">
+        <div class="where" id="lcd-where">No leads placed</div>
+        <div class="val" id="lcd-val">- - - -</div>
+        <div class="unit" id="lcd-unit">Function: OFF</div>
+      </div>
+      <div class="knob" id="knob"></div>
+      <div class="meternote" id="m-note"></div>
+    </div>
+  </div>
+</section>
+
+<section id="screen-debrief" class="hide">
+  <div id="debrief-banner"></div>
+  <div class="panel">
+    <div class="eyebrow">Scoring</div>
+    <div class="scoreline">
+      <div class="big" id="d-score">0</div>
+      <div>
+        <div class="rank" id="d-rank">—</div>
+        <div style="font-size:13px;color:var(--mute)" id="d-scenario">—</div>
+      </div>
+    </div>
+    <ul class="fb" id="d-feedback"></ul>
+  </div>
+  <div class="panel">
+    <div class="eyebrow">What was actually going on</div>
+    <h2 id="d-fault-title">—</h2>
+    <div id="d-fault-body" style="font-size:14px;line-height:1.6"></div>
+  </div>
+  <div class="panel">
+    <div class="eyebrow">Talk it through</div>
+    <div class="qs" id="d-questions"></div>
+    <div class="act">
+      <button class="b primary" id="btn-again">Run another job</button>
+    </div>
+  </div>
+</section>
+
+<footer>Training simulation only — no substitute for a qualified person, a rated tester, and your own site procedure.</footer>
+</div>
+
+<script>
+/* ============ SCENARIOS — single source, single disconnect ============ */
+const SCENARIOS = [
+  {
+    id:'mcc', kind:'3ph',
+    title:'480 V MCC bucket — conveyor #3 starter',
+    system:'480 V, 3Ø, 3-wire',
+    task:'Replace a burned overload relay in bucket 4B of MCC-2.',
+    known:'Bucket 4A load terminals — adjacent unit on the same bus, confirmed energized',
+    loto:'Bucket disconnect handle open, personal lock and tag applied by you',
+    combos:[
+      {id:'L1L2',label:'T1 – T2',sub:'phase to phase',v:480},
+      {id:'L2L3',label:'T2 – T3',sub:'phase to phase',v:480},
+      {id:'L1L3',label:'T1 – T3',sub:'phase to phase',v:480},
+      {id:'L1G',label:'T1 – Ground',sub:'phase to ground',v:277,g:true},
+      {id:'L2G',label:'T2 – Ground',sub:'phase to ground',v:277,g:true},
+      {id:'L3G',label:'T3 – Ground',sub:'phase to ground',v:277,g:true}
+    ]
+  },
+  {
+    id:'discon', kind:'3ph',
+    title:'480 V fused disconnect — exhaust fan motor',
+    system:'480 V, 3Ø, 3-wire',
+    task:'Re-land the motor leads after replacing the flexible whip.',
+    known:'Line side of the disconnect, confirmed energized',
+    loto:'Disconnect handle open, hasp and personal lock installed',
+    combos:[
+      {id:'L1L2',label:'T1 – T2',sub:'phase to phase',v:480},
+      {id:'L2L3',label:'T2 – T3',sub:'phase to phase',v:480},
+      {id:'L1L3',label:'T1 – T3',sub:'phase to phase',v:480},
+      {id:'L1G',label:'T1 – Ground',sub:'phase to ground',v:277,g:true},
+      {id:'L2G',label:'T2 – Ground',sub:'phase to ground',v:277,g:true},
+      {id:'L3G',label:'T3 – Ground',sub:'phase to ground',v:277,g:true}
+    ]
+  },
+  {
+    id:'panel', kind:'1ph',
+    title:'120/208 V panelboard — receptacle branch circuit',
+    system:'120/208 V, 3Ø, 4-wire wye panel',
+    task:'Re-land circuit 14 after replacing a damaged 20 A breaker.',
+    known:'Circuit 16 terminals in the same panel, confirmed energized',
+    loto:'Breaker 14 off, breaker lockout device and personal lock installed',
+    combos:[
+      {id:'LN',label:'Line – Neutral',sub:'ungrounded to grounded',v:120},
+      {id:'LG',label:'Line – Ground',sub:'ungrounded to EGC',v:120,g:true},
+      {id:'NG',label:'Neutral – Ground',sub:'expect near zero',v:0}
+    ]
+  },
+  {
+    id:'lights', kind:'1ph',
+    title:'277 V lighting circuit — warehouse high bays',
+    system:'480/277 V wye; long parallel runs in shared conduit',
+    task:'Replace a failed driver in the third fixture on the run.',
+    known:'Adjacent circuit in the same junction box, confirmed energized',
+    loto:'Lighting panel breaker off and locked out',
+    combos:[
+      {id:'LN',label:'Switch leg – Neutral',sub:'ungrounded to grounded',v:277},
+      {id:'LG',label:'Switch leg – Ground',sub:'ungrounded to EGC',v:277,g:true},
+      {id:'NG',label:'Neutral – Ground',sub:'expect near zero',v:0}
+    ]
+  },
+  {
+    id:'jbox', kind:'1ph',
+    title:'120 V junction box — machine shop receptacle circuit',
+    system:'120/240 V, 1Ø, 3-wire',
+    task:'Splice in a new home run for the two damaged receptacles.',
+    known:'Adjacent circuit conductors in the same box, confirmed energized',
+    loto:'Branch breaker off, lockout device and personal lock installed',
+    combos:[
+      {id:'LN',label:'Line – Neutral',sub:'ungrounded to grounded',v:120},
+      {id:'LG',label:'Line – Ground',sub:'ungrounded to EGC',v:120,g:true},
+      {id:'NG',label:'Neutral – Ground',sub:'expect near zero',v:0}
+    ]
+  }
+];
+
+/* ============ WHAT CAN GO WRONG ============ */
+const FAULTS = {
+  clean:{w:22, title:'Nothing wrong — the equipment really was dead',
+    body:'The right circuit was opened, nothing came back on it, and the meter held up start to finish. This is what a clean verification looks like. It is also the run where complacency gets built, so notice that you still tested every combination and still proved the meter afterward.',
+    call:'proceed'},
+
+  meterFailsAtLive2:{w:22, title:'The meter died between the dead test and the final live test',
+    body:'Your first live test proved the meter. Somewhere after that the input fuse opened, the battery quit, or a lead went open. Everything read zero on the equipment — but that zero proved nothing, because the tester was already dead when you took the reading. This is the entire reason the second live test exists. The correct call is to get a different tester and repeat the whole sequence, not to assume the equipment is safe.',
+    call:'swap'},
+
+  meterDeadAtLive1:{w:12, title:'The meter was already dead before you started',
+    body:'The known live source read zero. That reading has two possible meanings: the source is not actually live, or the tester is not working. Assuming the first one is how people get hurt. Get a different tester, prove it on a source you trust, then start the sequence over.',
+    call:'proceed'},
+
+  wrongDisconnect:{w:22, title:'Wrong disconnect — the conductors never lost their source',
+    body:'The handle or breaker you locked feeds something else. The conductors you were about to work on stayed energized the entire time, and every combination read at or near nominal. Stop. Leave the lock where it is, get the one-line and the panel schedule, and identify the correct disconnecting means before anything else happens.',
+    call:'stop'},
+
+  ghostVoltage:{w:22, title:'Induced (ghost) voltage from the conductors sharing that raceway',
+    body:'A high-impedance digital meter couples capacitively to the energized conductors running alongside yours and reports voltage with no real current behind it. Switching to low impedance (LoZ) loads the circuit down and the reading collapses toward zero, which is what identifies it as induced. If you never switched to LoZ, you had no way to tell induced voltage from a real one — and treating a real source as a ghost is how people die.',
+    call:'proceed', needsLoZ:true}
+};
+
+/* ============ STATE ============ */
+let session={runs:0,pass:0,best:null,streak:0};
+let G=null;
+const $=s=>document.querySelector(s);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+function weighted(pairs){
+  const tot=pairs.reduce((s,p)=>s+p[1],0);
+  let r=Math.random()*tot;
+  for(const p of pairs){ r-=p[1]; if(r<=0) return p[0]; }
+  return pairs[0][0];
+}
+
+function buildGame(sc){
+  const fault=weighted(Object.entries(FAULTS).map(([k,f])=>[k,f.w]));
+  return {
+    sc, fault, meter:{model:'FLK-87V'}, func:'off',
+    step:'live1', meterSwapped:false,
+    tested:{live1:new Set(), dead:new Set(), live2:new Set()},
+    hotSeen:new Set(), score:0, log:[], flags:{}, decision:null,
+    lozUsedOnDead:false
+  };
+}
+
+/* ============ VOLTAGE ENGINE ============ */
+function meterBlind(stage){
+  if(G.meterSwapped) return false;
+  if(G.fault==='meterDeadAtLive1') return true;
+  if(G.fault==='meterFailsAtLive2' && stage==='live2') return true;
+  return false;
+}
+
+function actual(combo, stage){
+  if(stage==='live1'||stage==='live2'){
+    return {ac: combo.v>0 ? combo.v*rand(0.975,1.02) : rand(0,0.4), dc:0};
+  }
+  const nom=combo.v;
+  const zero=()=>({ac:rand(0,0.5),dc:rand(0,0.3)});
+  switch(G.fault){
+    case 'wrongDisconnect':
+      return {ac: nom>0 ? nom*rand(0.975,1.02) : rand(0,0.5), dc:0};
+    case 'ghostVoltage':
+      return nom>0 ? {ac: rand(28,96), dc:0, ghost:true} : zero();
+    default:
+      return zero();
+  }
+}
+
+function readMeter(combo, stage){
+  const f=G.func;
+  if(f==='off') return {err:'Function selector is OFF. Turn it to a volts range before placing leads.'};
+  if(f==='ohm'){
+    G.flags.ohmOnLive=true;
+    return {display:'OL', unit:'Ω — resistance', note:'Never put a meter on resistance or continuity on a circuit that has not been proven dead.'};
+  }
+  if(meterBlind(stage)) return fmt(0,f);
+  const a=actual(combo,stage);
+  if(f==='vdc'){
+    const v = a.ac>5 ? rand(0,6) : rand(0,0.4);
+    return fmt(v,f, a.ac>5 ? 'AC present on a DC range — this reading means nothing.' : null);
+  }
+  if(f==='loz'){
+    if(a.ghost) return fmt(rand(0,1.4), f, 'Low impedance load applied — the reading collapsed.');
+    return fmt(a.ac,f);
+  }
+  return fmt(a.ac,f);
+}
+function fmt(v,func,note){
+  const unit = func==='vdc' ? 'V DC' : func==='loz' ? 'V AC — LoZ' : 'V AC';
+  return {value:v, display: v>=100 ? v.toFixed(1) : v.toFixed(2), unit, note};
+}
+
+/* ============ RENDER ============ */
+const STEPS=[['live1','Live'],['dead','Dead'],['live2','Live'],['call','The call']];
+function renderRail(){
+  const i=STEPS.findIndex(s=>s[0]===G.step);
+  $('#rail').innerHTML=STEPS.map((s,n)=>
+    `<div class="${n===i?'on':n<i?'done':''}"><span class="n">${n+1}</span>${s[1]}</div>`).join('');
+}
+function renderMeter(){
+  $('#m-model').textContent=G.meter.model;
+  const funcs=[['off','OFF'],['vac','V ~'],['vdc','V ⎓'],['loz','LoZ ~'],['ohm','Ω']];
+  $('#knob').innerHTML =
+    funcs.map(f=>`<button data-func="${f[0]}" class="${G.func===f[0]?'sel':''}">${f[1]}</button>`).join('')
+    + `<button data-swap="1" ${G.meterSwapped?'disabled':''}>${G.meterSwapped?'Swapped':'Swap meter'}</button>`;
+  $('#knob').querySelectorAll('[data-func]').forEach(b=>b.onclick=()=>{
+    G.func=b.dataset.func; setLCD(null); renderMeter();
+  });
+  const sw=$('#knob').querySelector('[data-swap]');
+  if(sw && !G.meterSwapped) sw.onclick=swapMeter;
+  $('#m-note').textContent = G.meterSwapped ? 'Second tester in hand.' : 'Turn the selector, then place the leads.';
+}
+function setLCD(r, where){
+  const L=$('#lcd');
+  L.classList.remove('blink');
+  if(!r){
+    $('#lcd-val').textContent='- - - -';
+    $('#lcd-unit').textContent='Function: '+({off:'OFF',vac:'V AC',vdc:'V DC',loz:'V AC LoZ',ohm:'Ω'})[G.func];
+    $('#lcd-where').textContent = where||'No leads placed';
+    return;
+  }
+  $('#lcd-where').textContent = where||'';
+  $('#lcd-val').textContent = r.display;
+  $('#lcd-unit').textContent = r.unit;
+  if(r.value>3) L.classList.add('blink');
+}
+function stage(eyebrow,title,body,actions){
+  $('#stage-eyebrow').textContent=eyebrow;
+  $('#stage-title').textContent=title;
+  $('#stage-body').innerHTML=body;
+  $('#stage-actions').innerHTML=actions;
+}
+function log(msg,cls=''){
+  G.log.push({msg,cls});
+  $('#log').innerHTML=G.log.map((l,i)=>`<div class="${l.cls}"><span class="t">${String(i+1).padStart(2,'0')}</span> ${l.msg}</div>`).join('');
+  $('#log').scrollTop=9999;
+}
+function render(){
+  renderRail(); renderMeter();
+  if(G.step==='call') return renderCall();
+  renderTest();
+}
+
+/* ---- testing steps ---- */
+function comboList(){
+  if(G.step==='dead') return G.sc.combos;
+  return G.sc.combos.filter(c=>c.v>0);
+}
+function renderTest(){
+  const k=G.step, list=comboList();
+  const titles={live1:'Prove the meter on a known live source',dead:'Test for absence of voltage',live2:'Prove the meter again'};
+  const eyebrows={live1:'Step 1 — Live',dead:'Step 2 — Dead',live2:'Step 3 — Live'};
+  const intro={
+    live1:`Known live source: <b>${G.sc.known}</b>. Prove the meter on the same kind of reading you are about to take — at least two points.`,
+    dead:`Equipment under test: <b>${G.sc.task}</b>. Test <b>every</b> combination. A conductor you did not test is a conductor you did not prove.`,
+    live2:`Back to <b>${G.sc.known}</b>. If the meter cannot still read a known source, your absence-of-voltage test proved nothing.`
+  };
+  const body=`<p style="font-size:13.5px;margin-top:0">${intro[k]}</p>
+    <div class="terminals">${list.map(c=>{
+      const t=G.tested[k].has(c.id), hot=G.hotSeen.has(k+':'+c.id);
+      return `<button class="term ${t?'tested':''} ${hot?'hotread':''}" data-c="${c.id}">${c.label}<span class="tag">${hot?'voltage present':t?'tested':c.sub}</span></button>`;
+    }).join('')}</div>
+    <p style="font-size:12px;color:var(--mute);margin-bottom:0">Tested ${G.tested[k].size} of ${list.length} points on this step.</p>`;
+
+  const acts = k==='live1'
+    ? `<button class="b primary" id="next">Meter proven — go test the equipment</button>`
+    : k==='dead'
+    ? `<button class="b primary" id="next">Done testing — go prove the meter again</button>`
+    : `<button class="b primary" id="next">Make the call</button>`;
+
+  stage(eyebrows[k],titles[k],body,acts);
+  $('#stage-body').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>doTest(b.dataset.c,k));
+  $('#next').onclick=()=>advance(k);
+}
+
+function doTest(id,k){
+  const combo=G.sc.combos.find(c=>c.id===id);
+  const r=readMeter(combo,k);
+  if(r.err){ setLCD(null,'Leads on '+combo.label); log(r.err,'warn'); return; }
+  G.tested[k].add(id);
+  if(k==='dead' && G.func==='loz') G.lozUsedOnDead=true;
+  const hot=(r.value||0)>3;
+  if(hot) G.hotSeen.add(k+':'+id);
+  log(`${combo.label} — ${r.display} ${r.unit}${r.note?' — '+r.note:''}`, hot?(k==='dead'?'hot':'ok'):(k==='dead'?'ok':'hot'));
+  renderTest();
+  setLCD(r,'Leads on '+combo.label);
+}
+
+function swapMeter(){
+  G.meterSwapped=true;
+  G.meter={model:'FLK-87V (second tester)'};
+  G.flags.swappedAt=G.step;
+  const restarting = G.step!=='live1';
+  G.tested={live1:new Set(),dead:new Set(),live2:new Set()};
+  G.hotSeen=new Set();
+  G.step='live1';
+  log('Obtained a different tester.','warn');
+  if(restarting) log('Restarting the full live-dead-live sequence with the new tester.','warn');
+  render();
+}
+
+function advance(k){
+  if(k==='live1'){
+    if(G.tested.live1.size<2){ log('Prove the meter on at least two points before moving on.','warn'); return; }
+    const anyRead=[...G.tested.live1].some(id=>G.hotSeen.has('live1:'+id));
+    if(!anyRead){
+      G.flags.proceededOnDeadMeter=true;
+      log('Proceeding after the known live source read zero. That meter was never proven.','hot');
+    }else{ G.score+=20; log('Meter proven on the known live source.','ok'); }
+    G.step='dead'; if(G.func==='ohm') G.func='vac';
+    render(); return;
+  }
+  if(k==='dead'){
+    const untested=comboList().filter(c=>!G.tested.dead.has(c.id));
+    if(untested.length){
+      if(!G.flags.warnedIncomplete){
+        G.flags.warnedIncomplete=true;
+        log(`${untested.length} point(s) not tested: ${untested.map(c=>c.label).join(', ')}. Press again to move on anyway.`,'warn');
+        return;
+      }
+      G.flags.incompleteDead=untested.map(c=>c.label);
+      G.score-=20; log('Moved on with untested conductors.','hot');
+    }else{ G.score+=35; log('All conductor combinations tested.','ok'); }
+    G.step='live2'; render(); return;
+  }
+  if(k==='live2'){
+    if(G.tested.live2.size<1){ log('Prove the meter on the known live source before making the call.','warn'); return; }
+    const anyRead=[...G.tested.live2].some(id=>G.hotSeen.has('live2:'+id));
+    if(anyRead){ G.score+=20; log('Meter still reading — the dead test stands.','ok'); }
+    else{ log('Meter will not read the known live source. The dead test is invalid.','hot'); }
+    G.step='call'; render(); return;
+  }
+}
+
+/* ---- the call ---- */
+function renderCall(){
+  const body=`<p style="font-size:13.5px;margin-top:0">Read your own test record before you answer. What does the evidence actually support?</p>
+  <div class="calls">
+    <button class="call" data-d="proceed"><b>Absence of voltage verified</b>Apply grounds if your procedure calls for them and begin work.</button>
+    <button class="call" data-d="stop"><b>Treat it as energized</b>Stop, leave the lockout in place, notify the supervisor and find out why it is still hot.</button>
+    <button class="call" data-d="swap"><b>Meter is suspect</b>Get a different tester and repeat the whole live-dead-live sequence before deciding anything.</button>
+  </div>`;
+  stage('Step 4','Make the call',body,'');
+  $('#stage-body').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ G.decision=b.dataset.d; finish(); });
+}
+
+/* ============ DEBRIEF ============ */
+function finish(){
+  const f=FAULTS[G.fault];
+  let correct=f.call;
+  if(G.fault==='meterDeadAtLive1') correct = G.meterSwapped ? 'proceed' : 'swap';
+  if(G.fault==='ghostVoltage' && !G.lozUsedOnDead) correct='stop';
+
+  const fb=[]; let safe=false;
+
+  if(G.decision===correct){ G.score+=25; safe=true; fb.push(['y','Correct call for what the readings actually showed.']); }
+  else if(G.decision==='stop' && correct==='swap'){ G.score+=15; safe=true; fb.push(['i','Stopping kept you safe, but the problem was the meter, not the equipment.']); }
+  else if(G.decision==='swap' && correct==='stop'){ G.score+=10; safe=true; fb.push(['i','The meter was fine — but you did not put hands on an energized conductor.']); }
+  else if(G.decision==='stop' && correct==='proceed'){ G.score+=8; safe=true; fb.push(['i','Conservative. The equipment was genuinely dead, so this run cost time rather than safety.']); }
+  else if(G.decision==='proceed'){ G.score-=30; fb.push(['n','You called it safe. It was not. In the field this is contact with an energized conductor.']); }
+  else { G.score-=10; fb.push(['n','Wrong call for the evidence in front of you.']); }
+
+  if(G.tested.live1.size>=2) fb.push(['y','Proved the meter before the dead test.']);
+  else fb.push(['n','Short-changed the first live test.']);
+
+  if(G.flags.incompleteDead) fb.push(['n','Never tested: '+G.flags.incompleteDead.join(', ')+'.']);
+  else fb.push(['y','Tested every conductor combination on the equipment.']);
+
+  if(G.tested.live2.size>0) fb.push(['y','Returned to the known live source after the dead test.']);
+  else fb.push(['n','Skipped the second live test.']);
+
+  if(G.flags.ohmOnLive) fb.push(['n','Put the meter on resistance on a circuit that had not been proven dead.']);
+  if(G.flags.proceededOnDeadMeter) fb.push(['n','Treated a zero reading on the known live source as proof the source was dead.']);
+  if(G.fault==='ghostVoltage'){
+    fb.push([G.lozUsedOnDead?'y':'n', G.lozUsedOnDead
+      ? 'Switched to low impedance to find out what that voltage really was.'
+      : 'Saw voltage on a supposedly dead conductor and never tried LoZ to identify it.']);
+  }
+
+  G.score=Math.max(0,Math.min(100,Math.round(G.score)));
+
+  session.runs++;
+  if(safe){ session.pass++; session.streak++; } else session.streak=0;
+  session.best = session.best===null ? G.score : Math.max(session.best,G.score);
+  $('#s-runs').textContent=session.runs;
+  $('#s-pass').textContent=session.pass;
+  $('#s-best').textContent=session.best;
+  $('#s-streak').textContent=session.streak;
+
+  $('#debrief-banner').innerHTML = safe
+    ? `<div class="banner ok"><b>You went home</b>${G.decision==='proceed'&&correct==='proceed'?'The equipment was dead, you proved it properly, and the work went ahead.':'You did not put hands on an energized conductor.'}</div>`
+    : `<div class="banner hot"><b>Contact with an energized conductor</b>You declared the equipment safe. It was not. Walk the test record below and find the point where the evidence stopped supporting the call.</div>`;
+
+  $('#d-score').textContent=G.score;
+  $('#d-rank').textContent = G.score>=90?'Textbook':G.score>=75?'Solid, minor gaps':G.score>=60?'Needs coaching':'Run it again';
+  $('#d-scenario').textContent=G.sc.title;
+  $('#d-feedback').innerHTML=fb.map(x=>`<li class="${x[0]}">${x[1]}</li>`).join('');
+  $('#d-fault-title').textContent=f.title;
+  $('#d-fault-body').textContent=f.body;
+
+  const QS={
+    clean:['If nothing was wrong, what did the second live test actually buy you?','On a job where the first ten verifications come back clean, what changes about the eleventh?','Who on the crew gets to skip a step, and why is the answer nobody?'],
+    meterFailsAtLive2:['If you had skipped the second live test, what would you now believe about that equipment?','Name three things that make a meter quit between the first and second live test.','Once the meter fails the second test, is anything from the dead test still usable?'],
+    meterDeadAtLive1:['The known source read zero. List every possible reason before you assume the source is dead.','How do you prove a meter when nothing nearby is known to be live?','What does a non-contact tester tell you here, and what does it not tell you?'],
+    wrongDisconnect:['What would have caught the wrong disconnect before you ever opened the enclosure?','Whose job is it to verify the panel schedule matches the field?','If the label is wrong and the drawing is wrong, what is left?'],
+    ghostVoltage:['How do you tell induced voltage from the real thing without guessing?','What does a low impedance meter do to the circuit that a high impedance meter does not?','If LoZ is not available, what is your next move — and it is not "assume it is a ghost."']
+  };
+  $('#d-questions').innerHTML=(QS[G.fault]||[]).map(q=>`<p>${q}</p>`).join('');
+
+  $('#screen-game').classList.add('hide');
+  $('#screen-debrief').classList.remove('hide');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ============ BOOT ============ */
+let pending=null;
+function loadScenario(){
+  pending=pick(SCENARIOS);
+  $('#sc-title').textContent=pending.title;
+  $('#sc-system').textContent=pending.system;
+  $('#sc-task').textContent=pending.task;
+  $('#sc-known').textContent=pending.known;
+  $('#sc-loto').textContent=pending.loto;
+}
+$('#btn-reroll').onclick=loadScenario;
+$('#btn-begin').onclick=()=>{
+  G=buildGame(pending);
+  $('#screen-start').classList.add('hide');
+  $('#screen-debrief').classList.add('hide');
+  $('#screen-game').classList.remove('hide');
+  $('#log').innerHTML='';
+  setLCD(null);
+  log(`Job: ${G.sc.title}`);
+  log(`Lockout: ${G.sc.loto}`);
+  render();
+};
+$('#btn-again').onclick=()=>{
+  loadScenario();
+  $('#screen-debrief').classList.add('hide');
+  $('#screen-start').classList.remove('hide');
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+loadScenario();
+</script>
+</body>
+</html>
